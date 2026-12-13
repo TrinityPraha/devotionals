@@ -54,4 +54,40 @@
   recordLanguage();
 })();
 </script>
+<script id="tp-freshness">
+(function () {
+  // Compare the published weekly devotional link without recording a pageview.
+  function latest(doc) {
+    var links = doc.querySelectorAll('a[href]');
+    for (var i = 0; i < links.length; i++) {
+      var href = links[i].getAttribute('href');
+      if (/^\d{4}-\d{2}-\d{2}\.html$/.test(href)) return href;
+    }
+    return null;
+  }
+  var current = latest(document), busy = false, lastCheck = 0;
+  async function check() {
+    if (!current || busy || document.hidden || Date.now() - lastCheck < 15000) return;
+    busy = true; lastCheck = Date.now();
+    try {
+      var url = new URL('./index.html', location.href);
+      url.searchParams.set('_tpcheck', String(Date.now()));
+      var response = await fetch(url.href, {cache: 'no-store', credentials: 'same-origin'});
+      if (!response.ok) return;
+      var fresh = latest(new DOMParser().parseFromString(await response.text(), 'text/html'));
+      if (fresh && fresh > current && !document.hidden) {
+        var target = new URL('./', location.href);
+        target.searchParams.set('_tpweek', fresh.slice(0, 10));
+        target.searchParams.set('_t', String(Date.now()));
+        location.replace(target.href);
+      }
+    } catch (e) { /* Keep the current homepage available when offline. */ }
+    finally { busy = false; }
+  }
+  window.addEventListener('pageshow', check);
+  window.addEventListener('focus', check);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  check();
+})();
+</script>
 </body></html>
